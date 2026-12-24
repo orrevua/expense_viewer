@@ -55,7 +55,7 @@ export default function OverviewView({ data }) {
         <Stat icon={TrendingUp} label={t('statIn')} value={formatCurrency(totals.in)} href={`/recurring${qs}`} accent="border-l-emerald-500" />
         <Stat icon={TrendingDown} label={t('statOut')} value={formatCurrency(totals.out)} href={`/transactions${qs}`} accent="border-l-blue-500" />
         <Stat icon={PiggyBank} label={t('statSave')} value={formatCurrency(totals.savings)} hint={goals.length ? `${t('totalSaved')}: ${formatCurrency(totalSaved)}` : undefined} href="/savings" accent="border-l-teal-500" />
-        <Stat icon={Scale} label={t('statLeft')} value={`${totals.left < 0 ? '−' : ''}${formatCurrency(Math.abs(totals.left))}`} hint={t('statLeftHint')} accent={totals.left < 0 ? 'border-l-red-500' : 'border-l-violet-500'} />
+        <Stat icon={Scale} label={t('statLeft')} value={`${totals.left < 0 ? '−' : ''}${formatCurrency(Math.abs(totals.left))}`} hint={totals.movements ? t('leftIncludesMovements', { amount: `${totals.movements < 0 ? '−' : '+'}${formatCurrency(Math.abs(totals.movements))}` }) : t('statLeftHint')} accent={totals.left < 0 ? 'border-l-red-500' : 'border-l-violet-500'} />
       </div>
 
       <DuplicatesNotice duplicates={flow.duplicates || []} />
@@ -70,10 +70,10 @@ export default function OverviewView({ data }) {
               <p className="text-sm text-slate-400 dark:text-slate-500 py-4">{t(data.accounts.some((a) => a.type === 'credit_card') ? 'noBillsThisMonth' : 'noCards')}</p>
             ) : (
               <ul className="space-y-4">
-                {cards.map(({ card: c, total, items, dueDate, status }) => {
+                {cards.map(({ card: c, month: billMonth, total, items, dueDate, status }) => {
                   const pct = c.credit_limit ? Math.min(100, (total / c.credit_limit) * 100) : null;
                   return (
-                    <li key={c.id}>
+                    <li key={`${c.id}-${billMonth}`}>
                       <div className="flex items-center gap-2 text-sm">
                         <CreditCard className="w-4 h-4 shrink-0" style={{ color: categoryColor(c.color, dark) }} />
                         <span className="flex-1 min-w-0 truncate font-medium text-slate-700 dark:text-slate-200">{c.name}</span>

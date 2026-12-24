@@ -22,7 +22,9 @@ function addDays(iso, n) {
 }
 
 // Last fixed-income arrival on or before isoDate -> { date, income } (null if none).
-export function moneySourceFor(isoDate, recurring) {
+// arrivalOf(income, 'YYYY-MM') can give the day it really arrived (e.g. salary on the 4th
+// instead of the usual 5th); without it, the income's usual day is used.
+export function moneySourceFor(isoDate, recurring, arrivalOf) {
   const incomes = recurring.filter((r) => r.kind === 'income');
   const key = isoDate.slice(0, 7);
   let best = null;
@@ -31,7 +33,7 @@ export function moneySourceFor(isoDate, recurring) {
       // Ignore when the income was registered in the app (start_month): your salary existed
       // before you typed it in. Only an income that was stopped (end_month) no longer counts.
       if (r.end_month && m > r.end_month) continue;
-      const d = dueDate(m, r.due_day);
+      const d = (arrivalOf && arrivalOf(r, m)) || dueDate(m, r.due_day);
       if (d <= isoDate && (!best || d > best.date)) best = { date: d, income: r };
     }
   }
@@ -56,9 +58,9 @@ export function predictedPaymentDate(bill, recurring, today) {
 }
 
 // -> { payDate, fundMonth, fundDay, sourceIncomeId, predicted, fundedEarly }
-export function billFunding(bill, recurring, today) {
+export function billFunding(bill, recurring, today, arrivalOf) {
   const payDate = predictedPaymentDate(bill, recurring, today);
-  const source = moneySourceFor(payDate, recurring);
+  const source = moneySourceFor(payDate, recurring, arrivalOf);
   const fundMonth = source ? source.date.slice(0, 7) : payDate.slice(0, 7);
   return {
     payDate,

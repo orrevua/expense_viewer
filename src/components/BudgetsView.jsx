@@ -77,6 +77,10 @@ function CategoryList({ kind, categories }) {
     try { await updateCategory(c.id, { name: value }); } catch (e) { alert(errorMessage(t, e)); }
   };
 
+  const toggleMovement = async (c, isMovement) => {
+    try { await updateCategory(c.id, { counts_in_totals: !isMovement }); } catch (e) { alert(errorMessage(t, e)); }
+  };
+
   const remove = async (c) => {
     if (!confirm(t('confirmDeleteCategory', { name: c.name }))) return;
     try { await deleteCategory(c.id); } catch (e) { alert(errorMessage(t, e)); }
@@ -103,6 +107,10 @@ function CategoryList({ kind, categories }) {
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
+            <label className="flex items-center gap-2 pl-9 pt-1 text-xs text-slate-500 dark:text-slate-400 cursor-pointer w-fit">
+              <input type="checkbox" className="w-4 h-4 accent-violet-600" checked={c.counts_in_totals === false} onChange={(e) => toggleMovement(c, e.target.checked)} />
+              <span title={t('movementCategoryHint')}>{t('movementCategory')}</span>
+            </label>
             {editingColor === c.id && (
               <div className="pl-9 pt-2">
                 <ColorPicker value={c.color} onChange={async (k) => { setEditingColor(null); try { await updateCategory(c.id, { color: k }); } catch (e) { alert(errorMessage(t, e)); } }} />
@@ -126,6 +134,7 @@ export default function BudgetsView({ categories, budgets, spent }) {
   const { t } = useLocale();
   const budgetByCat = Object.fromEntries(budgets.map((b) => [b.category_id, b.amount]));
   const expenseCats = categories.filter((c) => c.kind === 'expense');
+  const budgetCats = expenseCats.filter((c) => c.counts_in_totals !== false); // movements are not spending
   const incomeCats = categories.filter((c) => c.kind === 'income');
   const totalBudget = budgets.reduce((a, b) => a + b.amount, 0);
   const totalSpentBudgeted = budgets.reduce((a, b) => a + (spent[b.category_id] || 0), 0);
@@ -143,7 +152,7 @@ export default function BudgetsView({ categories, budgets, spent }) {
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{t('budgetsHint')}</p>
         <ul className="divide-y divide-slate-100 dark:divide-white/5">
-          {expenseCats.map((c) => {
+          {budgetCats.map((c) => {
             const limit = budgetByCat[c.id];
             const s = spent[c.id] || 0;
             return (

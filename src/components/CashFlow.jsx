@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Repeat, PiggyBank, ShoppingBag, Users, ArrowDownLeft, CornerDownRight, Loader2, Pencil, ArrowUpRight } from 'lucide-react';
+import { CreditCard, Repeat, PiggyBank, ShoppingBag, Users, ArrowDownLeft, CornerDownRight, Loader2, Pencil, ArrowUpRight, ArrowLeftRight } from 'lucide-react';
 import { setCarryover, removeCarryover, markRecurringPaid, setCardBillAmount, errorMessage } from '@/lib/financeClient';
 import { toBR, parseBR } from '@/utils/dateInput';
 import TransactionForm from './TransactionForm';
@@ -13,7 +13,7 @@ import { useLocale } from './LocaleProvider';
 import StatusPill from './StatusPill';
 import { card, cardTitle } from './ui';
 
-const ICONS = { carry: CornerDownRight, income: ArrowDownLeft, fixed: Repeat, card: CreditCard, savings: PiggyBank, daily: ShoppingBag, installments: Users };
+const ICONS = { movement: ArrowLeftRight, carry: CornerDownRight, income: ArrowDownLeft, fixed: Repeat, card: CreditCard, savings: PiggyBank, daily: ShoppingBag, installments: Users };
 
 export default function CashFlow({ flow, categories = [], accounts = [] }) {
   const { t, lang, dark } = useLocale();
@@ -113,6 +113,7 @@ export default function CashFlow({ flow, categories = [], accounts = [] }) {
                         {busy && <Loader2 className="w-3 h-3 animate-spin" />}
                       </span>
                     ) : ''}
+                    {e.type === 'movement' ? t('movementLine') : ''}
                     {e.type === 'installments' && e.refMonth ? t('installmentsRef', { month: monthLabel(e.refMonth, lang, { month: 'long' }).toLocaleLowerCase(lang === 'en' ? 'en-US' : 'pt-BR') }) : ''}
                   </p>
                 </div>
@@ -137,7 +138,7 @@ export default function CashFlow({ flow, categories = [], accounts = [] }) {
       )}
       {events.length > 0 && (
         <div className="mt-3 pt-3 border-t border-slate-200 dark:border-white/10 flex justify-between text-sm">
-          <span className="font-semibold text-slate-700 dark:text-slate-200">{t('statLeft')}</span>
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{t('statLeft')}{totals.movements ? <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{t('leftIncludesMovements', { amount: `${totals.movements < 0 ? '−' : '+'}${formatCurrency(Math.abs(totals.movements))}` })}</span> : null}</span>
           <span className={`font-bold tabular-nums ${totals.left < 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-white'}`}>
             {totals.left < 0 ? '−' : ''}{formatCurrency(Math.abs(totals.left))}
           </span>
