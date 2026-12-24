@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, useCallback } from 'react';
-import { Plus, Download, Search } from 'lucide-react';
+import { Plus, Download, Search, CreditCard, ChevronDown } from 'lucide-react';
+import { categoryColor } from '@/lib/palette';
 import { deleteTransaction, errorMessage } from '@/lib/financeClient';
 import { formatCurrency } from '@/utils/currency';
 import { currentMonthKey, todayISO } from '@/utils/month';
@@ -16,7 +17,7 @@ function csvCell(v) {
 }
 
 export default function TransactionsView({ month, categories, accounts = [], transactions, threshold }) {
-  const { t, lang } = useLocale();
+  const { t, lang, dark } = useLocale();
   const [q, setQ] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [kind, setKind] = useState('');
@@ -38,14 +39,34 @@ export default function TransactionsView({ month, categories, accounts = [], tra
     );
   }, [transactions, q, categoryId, kind, accountId, size, threshold]);
 
+  // Credit-card purchases are folded into one line per card (tap to see them all),
+  // so the main list shows only what moved in the bank accounts.
+  const isCardTx = (tx) => accById[tx.account_id]?.type === 'credit_card';
+  const cardGroups = useMemo(() => {
+    const map = new Map();
+    for (const tx of filtered) {
+      if (!isCardTx(tx)) continue;
+      if (!map.has(tx.account_id)) map.set(tx.account_id, []);
+      map.get(tx.account_id).push(tx);
+    }
+    return [...map.entries()].map(([id, list]) => ({
+      card: accById[id], list,
+      total: list.reduce((a, tx) => a + (tx.kind === 'expense' ? tx.amount : -tx.amount), 0),
+    }));
+  }, [filtered, accById]);
+  const [openCards, setOpenCards] = useState(() => new Set());
+  const toggleCard = (id) => setOpenCards((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const cardOpen = (id) => openCards.has(id) || accountId === id;
+
   const groups = useMemo(() => {
     const map = new Map();
     for (const tx of filtered) {
+      if (isCardTx(tx)) continue;
       if (!map.has(tx.date)) map.set(tx.date, []);
       map.get(tx.date).push(tx);
     }
     return [...map.entries()];
-  }, [filtered]);
+  }, [filtered, accById]);
 
   const totals = useMemo(() => filtered.reduce((acc, tx) => {
     if (tx.payment_method === 'carryover') return acc;
@@ -120,9 +141,40 @@ export default function TransactionsView({ month, categories, accounts = [], tra
         {Math.abs(totals.movements) >= 0.005 ? ` · ${t('movementsTotal', { amount: `${totals.movements < 0 ? '−' : '+'}${formatCurrency(Math.abs(totals.movements))}` })}` : ''}
       </p>
 
-      {groups.length === 0 ? (
+      {cardGroups.length > 0 && (
+        <div className="space-y-3">
+          {cardGroups.map(({ card: c, list, total }) => {
+            const open = cardOpen(c.id);
+            return (
+              <section key={c.id} className={`${card} px-4 py-1`}>
+                <button type="button" onClick={() => toggleCard(c.id)} aria-expanded={open}
+                  className="w-full flex items-center gap-3 py-3 text-left">
+                  <span className="w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0" style={{ background: categoryColor(c.color, dark) }}>
+                    <CreditCard className="w-4 h-4" />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-slate-800 dark:text-slate-100 truncate">{t('cardPurchasesTitle', { name: c.name })}</span>
+                    <span className="block text-xs text-slate-500 dark:text-slate-400">{t('cardPurchasesCount', { count: list.length })}</span>
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100 whitespace-nowrap">− {formatCurrency(total)}</span>
+                  <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+                </button>
+                {open && (
+                  <ul className="divide-y divide-slate-100 dark:divide-white/5 border-t border-slate-100 dark:border-white/5">
+                    {list.map((tx) => (
+                      <TransactionRow key={tx.id} tx={tx} category={catById[tx.category_id]} account={accById[tx.account_id]} threshold={threshold} onEdit={setEditing} onDelete={onDelete} compact />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {groups.length === 0 && cardGroups.length === 0 ? (
         <div className={`${card} p-10 text-center text-slate-500 dark:text-slate-400`}>{t('noTransactions')}</div>
-      ) : (
+      ) : groups.length === 0 ? null : (
         <div className="space-y-4">
           {groups.map(([date, list]) => {
             const dayNet = list.reduce((acc, tx) => acc + (tx.kind === 'income' ? tx.amount : -tx.amount), 0);
