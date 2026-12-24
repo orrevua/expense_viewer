@@ -54,7 +54,7 @@ export default function OverviewView({ data }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Stat icon={TrendingUp} label={t('statIn')} value={formatCurrency(totals.in)} href={`/recurring${qs}`} accent="border-l-emerald-500" />
         <Stat icon={TrendingDown} label={t('statOut')} value={formatCurrency(totals.out)} href={`/transactions${qs}`} accent="border-l-blue-500" />
-        <Stat icon={PiggyBank} label={t('statSave')} value={formatCurrency(totals.savings)} hint={goals.length ? `${t('totalSaved')}: ${formatCurrency(totalSaved)}` : undefined} href="/savings" accent="border-l-teal-500" />
+        <Stat icon={PiggyBank} label={t('statSave')} value={`${totals.savings < 0 ? '−' : ''}${formatCurrency(Math.abs(totals.savings))}`} hint={goals.length ? `${t('totalSaved')}: ${formatCurrency(totalSaved)}` : undefined} href="/savings" accent="border-l-teal-500" />
         <Stat icon={Scale} label={t('statLeft')} value={`${totals.left < 0 ? '−' : ''}${formatCurrency(Math.abs(totals.left))}`} hint={totals.movements ? t('leftIncludesMovements', { amount: `${totals.movements < 0 ? '−' : '+'}${formatCurrency(Math.abs(totals.movements))}` }) : t('statLeftHint')} accent={totals.left < 0 ? 'border-l-red-500' : 'border-l-violet-500'} />
       </div>
 
