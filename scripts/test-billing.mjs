@@ -42,11 +42,14 @@ const cases = [
   ['Rendas cadastradas só em nov: Bradesco pago 03/nov -> outubro (adiantamento 20/out)', bill(bradesco, '2026-11', '2026-11-03'), '2026-11-17', '2026-10', 'advance', [{ ...salary, start_month: '2026-11' }, { ...advance, start_month: '2026-11' }]],
   // an income that was stopped no longer pays anything
   ['Adiantamento encerrado em out: Bradesco vence 15/dez não pago -> salário (único que sobrou)', bill(bradesco, '2026-12'), '2026-11-17', '2026-12', 'salary', [salary, { ...advance, end_month: '2026-10' }]],
+  // salary that really arrived on the 4th (usual day 5) pays a bill paid on the 4th -> that month
+  ['Salário caiu 04/12 (dia normal 5); Nubank pago 04/12 -> dezembro (salário)', bill(nubank, '2026-12', '2026-12-04'), '2026-12-10', '2026-12', 'salary', null, (r, m) => (r.id === 'salary' && m === '2026-12' ? '2026-12-04' : null)],
+  ['Mesmo caso sem saber a data real: usa o dia 5 -> novembro (adiantamento 20/11)', bill(nubank, '2026-12', '2026-12-04'), '2026-12-10', '2026-11', 'advance'],
 ];
 
 let fail = 0;
-for (const [desc, b, today, expMonth, expSource, rec] of cases) {
-  const r = billFunding(b, rec || recurring, today);
+for (const [desc, b, today, expMonth, expSource, rec, arrivalOf] of cases) {
+  const r = billFunding(b, rec || recurring, today, arrivalOf);
   const ok = r.fundMonth === expMonth && r.sourceIncomeId === expSource;
   if (!ok) fail++;
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${desc}\n      pagamento ${r.predicted ? 'previsto' : 'real'} ${r.payDate} -> mês ${r.fundMonth}, renda ${r.sourceIncomeId}${ok ? '' : `  (esperado ${expMonth}/${expSource})`}`);

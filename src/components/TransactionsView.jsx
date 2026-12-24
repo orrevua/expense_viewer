@@ -48,9 +48,11 @@ export default function TransactionsView({ month, categories, accounts = [], tra
   }, [filtered]);
 
   const totals = useMemo(() => filtered.reduce((acc, tx) => {
-    acc[tx.kind] += tx.amount;
+    if (tx.payment_method === 'carryover') return acc;
+    if (tx.movement) acc.movements += tx.kind === 'income' ? tx.amount : -tx.amount;
+    else acc[tx.kind] += tx.amount;
     return acc;
-  }, { expense: 0, income: 0 }), [filtered]);
+  }, { expense: 0, income: 0, movements: 0 }), [filtered]);
 
   const onDelete = async (tx) => {
     if (!confirm(t('confirmDeleteTransaction'))) return;
@@ -115,6 +117,7 @@ export default function TransactionsView({ month, categories, accounts = [], tra
 
       <p className="text-sm text-slate-500 dark:text-slate-400 px-1">
         {t('transactionsCount', { count: filtered.length })} · {t('filteredTotal', { expense: formatCurrency(totals.expense), income: formatCurrency(totals.income) })}
+        {Math.abs(totals.movements) >= 0.005 ? ` · ${t('movementsTotal', { amount: `${totals.movements < 0 ? '−' : '+'}${formatCurrency(Math.abs(totals.movements))}` })}` : ''}
       </p>
 
       {groups.length === 0 ? (
