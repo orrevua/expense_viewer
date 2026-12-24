@@ -854,8 +854,10 @@ function buildCashFlow(model, month, carryIn = 0) {
     events.push({ id: `t-${t.id}`, type: 'income', day: Number(t.date.slice(8, 10)), date: t.date, label: t.description, amount: t.amount, status: 'paid', kind: 'income', tx: t });
   }
   for (const f of fixed) {
-    const onCard = f.account_id && cardIds.has(f.account_id);
-    if (onCard) continue; // shows up inside the card bill
+    // charged on a credit card (by the item's account, or because the purchase that pays it is a
+    // card purchase, e.g. "Anthropic* Claude Sub" paying "Claude"): it is inside that card's bill
+    const onCard = (f.account_id && cardIds.has(f.account_id)) || (f.payment && cardIds.has(f.payment.account_id));
+    if (onCard) continue;
     events.push({ id: `r-${f.id}`, type: 'fixed', day: f.paidDate ? Number(f.paidDate.slice(8, 10)) : f.due_day, date: f.paidDate || f.dueDate, label: f.name, amount: f.status === 'paid' ? f.paidAmount : f.amount, status: f.status, kind: 'expense', recurringId: f.id, payment: f.payment, expected: f.amount, dueDate: f.dueDate });
   }
   for (const b of bills) {
