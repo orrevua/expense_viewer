@@ -6,7 +6,7 @@ import { useLocale } from './LocaleProvider';
 
 // Shows "Install" when the app can be installed: the browser's prompt on Android/Chrome/Edge,
 // or step-by-step instructions on iPhone/iPad (Safari has no install prompt).
-export default function InstallButton({ className = '' }) {
+export default function InstallButton({ className = '', showLabel = false }) {
   const { t } = useLocale();
   const [mode, setMode] = useState(null); // null | 'prompt' | 'ios'
 
@@ -38,7 +38,7 @@ export default function InstallButton({ className = '' }) {
   return (
     <button onClick={onClick} className={className} title={t('installApp')}>
       <Download className="w-4 h-4" />
-      <span className="hidden sm:inline">{t('installApp')}</span>
+      <span className={showLabel ? '' : 'hidden sm:inline'}>{t('installApp')}</span>
     </button>
   );
 }
