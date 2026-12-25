@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node scripts/test-billing.mjs && node scripts/test-matching.mjs"
+    "test": "node scripts/test-billing.mjs && node scripts/test-matching.mjs && node scripts/test-charges.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
@@ -16,7 +16,8 @@
     "next": "14.2.5",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.19",

@@ -45,3 +45,26 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+// Payment alerts (Web Push): shown when someone taps "Paguei" on the payment page.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || 'Pagamento para aprovar', {
+    body: data.body || '',
+    icon: '/icon.png',
+    badge: '/icon.png',
+    tag: data.tag || 'pagamento',
+    data: { url: data.url || '/installments' },
+  }));
+});
+
+// Tapping the notification opens the approval screen of that payment.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/installments', self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) if (c.url.startsWith(self.location.origin) && 'focus' in c) { c.navigate(url); return c.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});
