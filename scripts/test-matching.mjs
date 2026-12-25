@@ -107,6 +107,25 @@ check('Nomes: "salario" = "Salário"', normalizeName('Salário') === normalizeNa
   check('Parcelas de vários parcelamentos do Claude não são duplicados', r.duplicates.length === 0);
 }
 
+// 16. An item on a card is not paid by a similar transaction from another account
+{
+  const tim = { id: 'tim', kind: 'expense', name: 'TIM', amount: 63.9, category_id: 'contas', due_day: 10, account_id: 'card-mp' };
+  const r = matchMonth([tim], [
+    tx('fee', 'expense', 'Tarifa Bradesco (Cesta Classic)', 61.45, '2026-11-13', { category_id: 'contas', account_id: 'conta-bradesco' }),
+  ], M);
+  check('Tarifa do Bradesco não paga a TIM do cartão Mercado Pago', !r.payments.has('tim') && !r.usedIds.has('fee'));
+}
+
+// 17. "BRISANET*INTERNET" is recognized by name as "Internet" (not a same-category purchase of similar value)
+{
+  const net = { id: 'net', kind: 'expense', name: 'Internet', amount: 99.9, category_id: 'contas', due_day: 10, account_id: 'card-b' };
+  const r = matchMonth([net], [
+    tx('bri', 'expense', 'BRISANET*INTERNET (PEREIRO)', 94.9, '2026-11-10', { category_id: 'contas', account_id: 'card-b' }),
+    tx('rec', 'expense', 'RecargaPay *FELIPEFRA (SAO PAULO)', 104.89, '2026-11-11', { category_id: 'contas', account_id: 'card-b' }),
+  ], M);
+  check('BRISANET*INTERNET paga "Internet"; RecargaPay não é duplicado', r.payments.get('net')?.tx.id === 'bri' && r.duplicates.length === 0);
+}
+
 let fail = 0;
 for (const [name, ok] of cases) { if (!ok) fail++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); }
 console.log(fail ? `\n${fail} falha(s)` : '\nTodos os cenários passaram');
