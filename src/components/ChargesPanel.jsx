@@ -48,7 +48,12 @@ export default function ChargesPanel({ dashboardId }) {
 
   if (!data) {
     if (/relation|does not exist|schema cache/i.test(error)) {
-      return <div className={`${card} p-4 text-sm text-amber-700 dark:text-amber-300`}>{tr('Para usar a página de cobrança, rode a migração supabase/migrations/006_pix_charges.sql no Supabase.', 'To use the payment page, run supabase/migrations/006_pix_charges.sql in Supabase.')}</div>;
+      return (
+        <div className={`${card} p-4 text-sm text-amber-700 dark:text-amber-300 space-y-1`}>
+          <p>{tr('Para usar a página de cobrança, rode a migração supabase/migrations/006_pix_charges.sql no Supabase.', 'To use the payment page, run supabase/migrations/006_pix_charges.sql in Supabase.')}</p>
+          <p className="text-xs text-slate-500 break-all">{tr('Detalhe', 'Detail')}: {error}</p>
+        </div>
+      );
     }
     return error ? <div className={`${card} p-4 text-sm text-red-600`}>{error}</div> : null;
   }
