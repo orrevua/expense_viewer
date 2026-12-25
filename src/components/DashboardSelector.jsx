@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createDashboard, deleteDashboard, setDefaultDashboard } from '@/actions/dashboard';
+import { createDashboard, deleteDashboard, setDefaultDashboard, setDashboardDirection } from '@/actions/dashboard';
 import { PlusCircle, Star, Trash2 } from 'lucide-react';
 import { useLocale } from './LocaleProvider';
 
@@ -11,6 +11,8 @@ export default function DashboardSelector({ dashboards, activeId }) {
   const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newDirection, setNewDirection] = useState('owed_to_me');
+  const currentDashboard = dashboards.find(d => d.id === activeId);
   const [loading, setLoading] = useState(false);
 
   const handleSelect = (e) => {
@@ -27,7 +29,7 @@ export default function DashboardSelector({ dashboards, activeId }) {
     setLoading(true);
     try {
       const isFirst = dashboards.length === 0;
-      const newSb = await createDashboard(newName, isFirst);
+      const newSb = await createDashboard(newName, isFirst, newDirection);
       setIsCreating(false);
       setNewName('');
       router.push(`/installments?dashboardId=${newSb.id}`);
@@ -66,6 +68,21 @@ export default function DashboardSelector({ dashboards, activeId }) {
     }
   };
 
+  const handleDirection = async (direction) => {
+    if (!activeId || direction === currentDashboard?.direction) return;
+    const msg = direction === 'owed_to_me' ? t('confirmOwedToMe') : t('confirmIOwe');
+    if (!window.confirm(msg)) return;
+    setLoading(true);
+    try {
+      await setDashboardDirection(activeId, direction);
+      router.refresh();
+    } catch (e) {
+      alert(e.message || 'Error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSetDefault = async () => {
     if (!activeId) return;
     setLoading(true);
@@ -78,14 +95,23 @@ export default function DashboardSelector({ dashboards, activeId }) {
     }
   };
 
-  const currentDashboard = dashboards.find(d => d.id === activeId);
   const isDefault = currentDashboard?.is_default;
 
   const inputClass = "flex-1 px-4 py-2.5 bg-slate-50/80 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-400 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500";
 
   if (isCreating || dashboards.length === 0) {
     return (
-      <form onSubmit={handleCreate} className="flex gap-2 mb-6">
+      <form onSubmit={handleCreate} className="mb-6 space-y-2">
+        <div className="flex gap-1 p-1 bg-slate-100 dark:bg-white/5 rounded-xl w-full sm:w-auto sm:inline-flex">
+          {['owed_to_me', 'i_owe'].map((d) => (
+            <button key={d} type="button" onClick={() => setNewDirection(d)}
+              className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-all ${newDirection === d ? 'bg-white dark:bg-white/15 text-slate-800 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}>
+              {t(d === 'owed_to_me' ? 'dirOwedToMe' : 'dirIOwe')}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t(newDirection === 'owed_to_me' ? 'dirOwedToMeHint' : 'dirIOweHint')}</p>
+        <div className="flex gap-2">
         <input
           autoFocus
           className={inputClass}
@@ -110,12 +136,13 @@ export default function DashboardSelector({ dashboards, activeId }) {
             {t('cancel')}
           </button>
         )}
+        </div>
       </form>
     );
   }
 
   return (
-    <div className="mb-6 flex items-center gap-3">
+    <div className="mb-6 flex flex-wrap items-center gap-3">
       <label className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{t('selectDashboard')}</label>
       <div className="relative inline-block w-48">
         <select
@@ -123,9 +150,14 @@ export default function DashboardSelector({ dashboards, activeId }) {
           onChange={handleSelect}
           className="block w-full appearance-none bg-white/80 dark:bg-white/5 backdrop-blur-sm border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 py-2.5 px-4 pr-8 rounded-xl outline-none shadow-sm focus:ring-2 focus:ring-violet-500/40 font-medium transition-all"
         >
-          {dashboards.map(db => (
-            <option key={db.id} value={db.id}>{db.name} {db.is_default ? '★' : ''}</option>
-          ))}
+          {[['i_owe', 'dirIOwe'], ['owed_to_me', 'dirOwedToMe']].map(([dir, label]) => {
+            const list = dashboards.filter((db) => (db.direction || 'i_owe') === dir);
+            return list.length ? (
+              <optgroup key={dir} label={t(label)}>
+                {list.map((db) => <option key={db.id} value={db.id}>{db.name} {db.is_default ? '★' : ''}</option>)}
+              </optgroup>
+            ) : null;
+          })}
           <option value="new" className="font-bold">
             {t('createNew')}
           </option>
@@ -137,6 +169,16 @@ export default function DashboardSelector({ dashboards, activeId }) {
 
       {activeId && (
         <div className="flex items-center gap-2">
+          {currentDashboard?.directionReady !== false && (
+            <div className="flex gap-1 p-1 bg-slate-100 dark:bg-white/5 rounded-xl" role="group" aria-label={t('dirLabel')}>
+              {['i_owe', 'owed_to_me'].map((d) => (
+                <button key={d} type="button" disabled={loading} onClick={() => handleDirection(d)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${(currentDashboard?.direction || 'i_owe') === d ? (d === 'owed_to_me' ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-white/15 text-slate-800 dark:text-white shadow-sm') : 'text-slate-500 dark:text-slate-400'}`}>
+                  {t(d === 'owed_to_me' ? 'dirOwedToMe' : 'dirIOwe')}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             disabled={loading}
             onClick={handleSetDefault}

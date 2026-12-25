@@ -313,6 +313,10 @@ export async function createPayerLink(dashboardId, payerName, pin) {
   return safe(async () => {
     const user = await requireUser();
     await ownDashboard(user.id, dashboardId);
+    // the payment page is only for panels of what someone owes you, never for what you owe
+    const { data: role, error: roleError } = await supabase.from('dashboard_roles').select('direction').eq('dashboard_id', dashboardId).maybeSingle();
+    if (roleError) return fail('Rode a migração 008_dashboard_direction.sql no Supabase.');
+    if (role?.direction !== 'owed_to_me') return fail('A página de cobrança só pode ser criada num painel "Me devem".');
     const name = String(payerName || '').trim().slice(0, 80);
     if (!name) return fail('Digite o nome da pessoa.');
     if (pin && !/^\d{4}$/.test(String(pin))) return fail('O PIN precisa ter 4 números.');
