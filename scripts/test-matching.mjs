@@ -96,6 +96,17 @@ check('Nomes: "salario" = "Salário"', normalizeName('Salário') === normalizeNa
   check('Salário e adiantamento ligados ao mesmo item: só o adiantamento paga o item', r.payments.get('adv2')?.tx.id === 't2' && r.usedIds.has('t2') && !r.usedIds.has('t1'));
 }
 
+// 15. Several installment plans of the same subscription are not duplicates
+{
+  const claude = { id: 'cl', kind: 'expense', name: 'Claude', amount: 110, category_id: null, due_day: 13 };
+  const r = matchMonth([claude], [
+    tx('p1', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 2/4', 35.45, '2026-11-04'),
+    tx('p2', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 3/4', 34.43, '2026-11-04'),
+    tx('p3', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 1/4', 34.49, '2026-11-11'),
+  ], M);
+  check('Parcelas de vários parcelamentos do Claude não são duplicados', r.duplicates.length === 0);
+}
+
 let fail = 0;
 for (const [name, ok] of cases) { if (!ok) fail++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); }
 console.log(fail ? `\n${fail} falha(s)` : '\nTodos os cenários passaram');

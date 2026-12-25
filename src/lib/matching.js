@@ -72,12 +72,18 @@ export function matchMonth(recurring, transactions, month) {
     payments.set(c.r.id, { tx: c.t, auto: true });
     usedIds.add(c.t.id);
   }
-  // 3. duplicates: unlinked leftovers that look like an item already paid this month
+  // 3. duplicates: unlinked leftovers that look like an item already paid this month.
+  //    Installments ("Parcela 2/4") and charges from a different account are separate real
+  //    charges (e.g. several installment plans of the same subscription), never duplicates.
+  const installment = (t) => /parcela|\b\d{1,2}\s*\/\s*\d{1,2}\b/i.test(t.description || '');
   const duplicates = [];
   for (const t of unlinked()) {
+    if (installment(t)) continue;
     for (const r of recurring) {
       const paid = payments.get(r.id);
       if (!paid) continue;
+      if (installment(paid.tx)) continue;
+      if (t.account_id && paid.tx.account_id && t.account_id !== paid.tx.account_id) continue;
       const score = matchScore(r, t, paid.tx.amount);
       if (score && close(Number(paid.tx.amount), Number(t.amount))) {
         duplicates.push({ tx: t, of: r, original: paid.tx });
