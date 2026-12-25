@@ -49,15 +49,29 @@ async function safe(fn) {
 
 // ---------- data shared by both sides ----------
 
+// Items of the given charges, fetched on their own (no embedded select, so it does not depend on
+// Supabase knowing the relationship between the two tables).
+async function attachItems(charges) {
+  if (!charges.length) return charges;
+  const { data, error } = await supabase.from('pix_charge_items').select('*').in('charge_id', charges.map((c) => c.id));
+  check(error);
+  const byCharge = new Map();
+  for (const it of data || []) {
+    if (!byCharge.has(it.charge_id)) byCharge.set(it.charge_id, []);
+    byCharge.get(it.charge_id).push(it);
+  }
+  return charges.map((c) => ({ ...c, items: byCharge.get(c.id) || [] }));
+}
+
 async function loadPanel(dashboardId) {
   const [history, payments, charges] = await Promise.all([
     supabase.from('monthly_history').select('*').eq('dashboard_id', dashboardId).order('sort_date', { ascending: true }),
     supabase.from('pix_payments').select('month, amount, note, created_at').eq('dashboard_id', dashboardId),
-    supabase.from('pix_charges').select('*, items:pix_charge_items(*)').eq('dashboard_id', dashboardId).order('created_at', { ascending: false }).limit(200),
+    supabase.from('pix_charges').select('*').eq('dashboard_id', dashboardId).order('created_at', { ascending: false }).limit(200),
   ]);
   check(history.error); check(payments.error); check(charges.error);
   const now = Date.now();
-  const list = (charges.data || []).map((c) => ({ ...c, total: Number(c.total), status: effectiveStatus(c, now), items: (c.items || []).map((i) => ({ ...i, amount: Number(i.amount), item_amount: Number(i.item_amount) })) }));
+  const list = (await attachItems(charges.data || [])).map((c) => ({ ...c, total: Number(c.total), status: effectiveStatus(c, now), items: (c.items || []).map((i) => ({ ...i, amount: Number(i.amount), item_amount: Number(i.item_amount) })) }));
   return { months: buildMonths({ history: history.data || [], payments: payments.data || [], charges: list, now }), charges: list };
 }
 
@@ -249,10 +263,10 @@ async function ownDashboard(userId, dashboardId) {
 }
 
 async function ownCharge(userId, chargeId) {
-  const { data, error } = await supabase.from('pix_charges').select('*, items:pix_charge_items(*)').eq('id', chargeId).eq('user_id', userId).maybeSingle();
+  const { data, error } = await supabase.from('pix_charges').select('*').eq('id', chargeId).eq('user_id', userId).maybeSingle();
   check(error);
   if (!data) throw new Error('Cobrança não encontrada.');
-  return data;
+  return (await attachItems([data]))[0];
 }
 
 // Everything the Installments tab shows about charges of a panel.
