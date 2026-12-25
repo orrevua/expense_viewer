@@ -875,7 +875,7 @@ function buildCashFlow(model, month, carryIn = 0) {
     const hasEntries = entries.some((e) => e.date.startsWith(month));
     events.push({ id: 'savings', type: 'savings', day: hasEntries ? 31 : firstIncomeDay, date: dueDate(month, hasEntries ? 31 : firstIncomeDay), label: 'savings', amount: Math.abs(savingsNet), net: savingsNet, done: savedThisMonth, planned, status: planned > 0 && savedThisMonth >= planned ? 'paid' : (planned > 0 ? 'pending' : 'paid'), kind: savingsNet >= 0 ? 'expense' : 'income' });
   }
-  const daily = sum(inM.filter((t) => t.kind === 'expense' && !t.recurring_id && !countedElsewhere(t) && !cardIds.has(t.account_id) && !isCarry(t) && !isMove(t)));
+  const daily = sum(inM.filter((t) => t.kind === 'expense' && !countedElsewhere(t) && !cardIds.has(t.account_id) && !isCarry(t) && !isMove(t)));
   // loans and pass-throughs: shown one by one, counted in the leftover, not in income/spending
   for (const t of inM.filter((x) => isMove(x) && !countedElsewhere(x) && !isCarry(x) && !cardIds.has(x.account_id))) {
     events.push({ id: `m-${t.id}`, type: 'movement', day: Number(t.date.slice(8, 10)), date: t.date, label: t.description, amount: t.amount, status: 'paid', kind: t.kind, tx: t });
