@@ -11,7 +11,7 @@
 // probable DUPLICATE (e.g. salary typed in by hand and also marked as received).
 
 export function normalizeName(s) {
-  return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function sameName(a, b) {
@@ -33,6 +33,9 @@ const CARRY = 'carryover';
 // Does transaction `t` look like the fixed item `r`? 2 = by name, 1 = by category+amount, 0 = no.
 export function matchScore(r, t, expectedAmount = r.amount) {
   if ((r.kind || 'expense') !== t.kind || t.payment_method === CARRY) return 0;
+  // an item charged on a given account/card is only paid by a transaction from that account
+  // (e.g. "TIM" on the Mercado Pago card is not paid by a bank fee of similar value)
+  if (r.account_id && t.account_id && r.account_id !== t.account_id) return 0;
   if (sameName(r.name, t.description)) return 2;
   if (r.category_id && r.category_id === t.category_id && close(Number(expectedAmount), Number(t.amount))) return 1;
   return 0;
@@ -72,14 +75,22 @@ export function matchMonth(recurring, transactions, month) {
     payments.set(c.r.id, { tx: c.t, auto: true });
     usedIds.add(c.t.id);
   }
-  // 3. duplicates: unlinked leftovers that look like an item already paid this month
+  // 3. duplicates: unlinked leftovers that look like an item already paid this month.
+  //    Installments ("Parcela 2/4") and charges from a different account are separate real
+  //    charges (e.g. several installment plans of the same subscription), never duplicates.
+  const installment = (t) => /parcela|\b\d{1,2}\s*\/\s*\d{1,2}\b/i.test(t.description || '');
   const duplicates = [];
   for (const t of unlinked()) {
+    if (installment(t)) continue;
     for (const r of recurring) {
       const paid = payments.get(r.id);
       if (!paid) continue;
+      if (installment(paid.tx)) continue;
+      if (t.account_id && paid.tx.account_id && t.account_id !== paid.tx.account_id) continue;
+      // only a same-name repeat is a duplicate: a different purchase of the same category and a
+      // similar value (e.g. "RecargaPay" next to "Brisanet Internet") is a separate charge
       const score = matchScore(r, t, paid.tx.amount);
-      if (score && close(Number(paid.tx.amount), Number(t.amount))) {
+      if (score === 2 && close(Number(paid.tx.amount), Number(t.amount))) {
         duplicates.push({ tx: t, of: r, original: paid.tx });
         break;
       }

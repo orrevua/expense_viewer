@@ -96,6 +96,36 @@ check('Nomes: "salario" = "Salário"', normalizeName('Salário') === normalizeNa
   check('Salário e adiantamento ligados ao mesmo item: só o adiantamento paga o item', r.payments.get('adv2')?.tx.id === 't2' && r.usedIds.has('t2') && !r.usedIds.has('t1'));
 }
 
+// 15. Several installment plans of the same subscription are not duplicates
+{
+  const claude = { id: 'cl', kind: 'expense', name: 'Claude', amount: 110, category_id: null, due_day: 13 };
+  const r = matchMonth([claude], [
+    tx('p1', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 2/4', 35.45, '2026-11-04'),
+    tx('p2', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 3/4', 34.43, '2026-11-04'),
+    tx('p3', 'expense', 'Parcelamento de Compra "Anthropic* Claude Sub" - Parcela 1/4', 34.49, '2026-11-11'),
+  ], M);
+  check('Parcelas de vários parcelamentos do Claude não são duplicados', r.duplicates.length === 0);
+}
+
+// 16. An item on a card is not paid by a similar transaction from another account
+{
+  const tim = { id: 'tim', kind: 'expense', name: 'TIM', amount: 63.9, category_id: 'contas', due_day: 10, account_id: 'card-mp' };
+  const r = matchMonth([tim], [
+    tx('fee', 'expense', 'Tarifa Bradesco (Cesta Classic)', 61.45, '2026-11-13', { category_id: 'contas', account_id: 'conta-bradesco' }),
+  ], M);
+  check('Tarifa do Bradesco não paga a TIM do cartão Mercado Pago', !r.payments.has('tim') && !r.usedIds.has('fee'));
+}
+
+// 17. "BRISANET*INTERNET" is recognized by name as "Internet" (not a same-category purchase of similar value)
+{
+  const net = { id: 'net', kind: 'expense', name: 'Internet', amount: 99.9, category_id: 'contas', due_day: 10, account_id: 'card-b' };
+  const r = matchMonth([net], [
+    tx('bri', 'expense', 'BRISANET*INTERNET (PEREIRO)', 94.9, '2026-11-10', { category_id: 'contas', account_id: 'card-b' }),
+    tx('rec', 'expense', 'RecargaPay *FELIPEFRA (SAO PAULO)', 104.89, '2026-11-11', { category_id: 'contas', account_id: 'card-b' }),
+  ], M);
+  check('BRISANET*INTERNET paga "Internet"; RecargaPay não é duplicado', r.payments.get('net')?.tx.id === 'bri' && r.duplicates.length === 0);
+}
+
 let fail = 0;
 for (const [name, ok] of cases) { if (!ok) fail++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); }
 console.log(fail ? `\n${fail} falha(s)` : '\nTodos os cenários passaram');
