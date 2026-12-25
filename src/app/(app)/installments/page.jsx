@@ -35,6 +35,7 @@ export default async function InstallmentsPage({ searchParams }) {
     }
   }
 
+  const owedToMe = dashboards.find((d) => d.id === activeDashboardId)?.direction === 'owed_to_me';
   const data = dashboardData || (dashboards.length === 0 ? initialData : { installmentExpenses: [], oneTimeExpenses: [], timeline: [], summary: { totalCurrentMonth: 0 } });
 
   return (
@@ -49,9 +50,10 @@ export default async function InstallmentsPage({ searchParams }) {
 
         <DashboardSelector dashboards={dashboards} activeId={activeDashboardId || ''} />
 
-        {activeDashboardId ? <ChargesPanel key={activeDashboardId} dashboardId={activeDashboardId} /> : null}
+        {/* the payment page exists only on panels of what someone owes you */}
+        {activeDashboardId && owedToMe ? <ChargesPanel key={activeDashboardId} dashboardId={activeDashboardId} /> : null}
 
-        <Header total={data.summary?.totalCurrentMonth || 0} />
+        <Header total={data.summary?.totalCurrentMonth || 0} titleKey={owedToMe ? 'headerOwedToMe' : 'headerIOwe'} />
 
         <SpendingTrendChart timeline={data.timeline} />
 

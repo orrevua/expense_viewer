@@ -301,19 +301,40 @@ export async function getSharePath() {
 }
 
 // 0. Dashboards logic
+// Each panel is "Eu devo" (i_owe: what you owe, counted in your cash flow) or "Me devem"
+// (owed_to_me: what someone owes you, with the payment page). The type lives in dashboard_roles
+// (migration 008); a panel without a row there is "Eu devo", as every panel always was.
+const DIRECTIONS = ['i_owe', 'owed_to_me'];
+
 export async function getDashboards() {
   if (!supabase) return [];
   const user = await getSessionUser();
   if (!user) return [];
   const { data } = await supabase.from('dashboards').select('*').eq('user_id', user.id).order('created_at', { ascending: true });
-  return data || [];
+  const { data: roles, error } = await supabase.from('dashboard_roles').select('dashboard_id, direction').eq('user_id', user.id);
+  const byId = new Map(error ? [] : (roles || []).map((r) => [r.dashboard_id, r.direction]));
+  return (data || []).map((d) => ({ ...d, direction: byId.get(d.id) || 'i_owe', directionReady: !error }));
 }
 
-export async function createDashboard(name, isDefault = false) {
+export async function setDashboardDirection(dashboardId, direction) {
+  const user = await requireUser();
+  if (!DIRECTIONS.includes(direction)) throw new Error('Invalid type.');
+  await verifyDashboardOwner(dashboardId);
+  const { error } = await supabase.from('dashboard_roles').upsert([{ dashboard_id: dashboardId, user_id: user.id, direction, updated_at: new Date().toISOString() }], { onConflict: 'dashboard_id' });
+  if (error) throw new Error(/schema cache|does not exist/i.test(error.message) ? 'Rode a migração 008_dashboard_direction.sql no Supabase.' : error.message);
+  revalidatePath('/', 'layout');
+  return true;
+}
+
+export async function createDashboard(name, isDefault = false, direction = 'i_owe') {
   const user = await getSessionUser();
   if (!user) throw new Error('Not authenticated');
   const { data, error } = await supabase.from('dashboards').insert([{ name, is_default: isDefault, user_id: user.id }]).select().single();
   if (error) throw new Error(error.message);
+  if (direction === 'owed_to_me') {
+    const { error: rErr } = await supabase.from('dashboard_roles').upsert([{ dashboard_id: data.id, user_id: user.id, direction }], { onConflict: 'dashboard_id' });
+    if (rErr) console.error(rErr);
+  }
   revalidatePath('/', 'layout');
   return data;
 }

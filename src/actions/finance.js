@@ -259,9 +259,12 @@ async function setBudgetImpl(categoryId, amount) {
 // ---------- Expense Viewer (installments) integration ----------
 
 // Sum of each installment dashboard's bill for the given months (after PIX payments).
+// Only panels of what YOU owe count; panels of what someone owes you ("Me devem") do not.
 async function loadInstallmentBills(userId, monthKeys) {
   const { data: dashboards } = await supabase.from('dashboards').select('id').eq('user_id', userId);
-  const ids = (dashboards || []).map((d) => d.id);
+  const { data: roles, error: rolesError } = await supabase.from('dashboard_roles').select('dashboard_id, direction').eq('user_id', userId);
+  const owedToMe = new Set(rolesError ? [] : (roles || []).filter((r) => r.direction === 'owed_to_me').map((r) => r.dashboard_id));
+  const ids = (dashboards || []).map((d) => d.id).filter((id) => !owedToMe.has(id));
   const result = Object.fromEntries(monthKeys.map((k) => [k, 0]));
   if (ids.length === 0) return result;
   // The Installments tab lists each amount under the month it refers to, and it is
