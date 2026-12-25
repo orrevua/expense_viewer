@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* A long text inside a card (a purchase description, for example) must never make the card
+     wider than the screen: grids default to one column that fits the screen, and their items
+     may shrink. The grid-cols-* utilities still win (same specificity, later layer). */
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid > * { min-width: 0; }
   body {
     @apply font-sans;
     background: linear-gradient(135deg, #FDF2F8 0%, #FAF5FF 50%, #EFF6FF 100%);
