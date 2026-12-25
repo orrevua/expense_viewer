@@ -20,7 +20,7 @@ const TABS = [
 
 const iconBtn = 'border border-slate-200/60 dark:border-white/10 rounded-xl bg-white/80 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 backdrop-blur-sm transition-all';
 
-export default function AppShell({ userName, children }) {
+export default function AppShell({ userName, awaitingCount = 0, children }) {
   const { t, lang, toggle, dark, toggleDark } = useLocale();
   const pathname = usePathname();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -51,6 +51,9 @@ export default function AppShell({ userName, children }) {
               >
                 <Icon className="w-4 h-4 hidden xl:block" />
                 {t(key)}
+                {href === '/installments' && awaitingCount > 0 && (
+                  <span className="min-w-5 h-5 px-1 rounded-full bg-amber-500 text-white text-[11px] font-bold flex items-center justify-center" title={t('awaitingBadge', { count: awaitingCount })}>{awaitingCount}</span>
+                )}
               </Link>
             ))}
           </nav>
@@ -86,7 +89,12 @@ export default function AppShell({ userName, children }) {
               isActive(href) ? 'text-violet-600 dark:text-violet-400' : 'text-slate-500 dark:text-slate-400'
             }`}
           >
-            <Icon className="w-5 h-5" />
+            <span className="relative">
+              <Icon className="w-5 h-5" />
+              {href === '/installments' && awaitingCount > 0 && (
+                <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">{awaitingCount}</span>
+              )}
+            </span>
             {t(short)}
           </Link>
         ))}

@@ -9,6 +9,7 @@ import DashboardSelector from '@/components/DashboardSelector';
 import LocalizedHeading from '@/components/LocalizedHeading';
 import LocalizedParagraph from '@/components/LocalizedParagraph';
 import SpendingTrendChart from '@/components/SpendingTrendChart';
+import ChargesPanel from '@/components/ChargesPanel';
 import { getDashboardData, getDashboards } from '@/actions/dashboard';
 import { initialData } from '@/data/initialData';
 
@@ -47,6 +48,8 @@ export default async function InstallmentsPage({ searchParams }) {
         </div>
 
         <DashboardSelector dashboards={dashboards} activeId={activeDashboardId || ''} />
+
+        {activeDashboardId ? <ChargesPanel key={activeDashboardId} dashboardId={activeDashboardId} /> : null}
 
         <Header total={data.summary?.totalCurrentMonth || 0} />
 
