@@ -86,6 +86,16 @@ check('Nomes: "salario" = "Salário"', normalizeName('Salário') === normalizeNa
   check('"Luz" não casa com "Presente Luzia"', !r.payments.has('luz'));
 }
 
+// 14. Two transactions linked to the same item (salary + advance linked to one item): only one pays it, the other still counts
+{
+  const one = { id: 'adv2', kind: 'income', name: 'Adiantamento Salário', amount: 4500, category_id: null, due_day: 20 };
+  const r = matchMonth([one], [
+    tx('t1', 'income', 'Salário', 3646.5, '2026-12-04', { recurring_id: 'adv2' }),
+    tx('t2', 'income', 'Adiantamento', 4568.4, '2026-12-18', { recurring_id: 'adv2' }),
+  ], M.replace('11', '12'));
+  check('Salário e adiantamento ligados ao mesmo item: só o adiantamento paga o item', r.payments.get('adv2')?.tx.id === 't2' && r.usedIds.has('t2') && !r.usedIds.has('t1'));
+}
+
 let fail = 0;
 for (const [name, ok] of cases) { if (!ok) fail++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`); }
 console.log(fail ? `\n${fail} falha(s)` : '\nTodos os cenários passaram');

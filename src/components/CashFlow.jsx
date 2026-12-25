@@ -68,7 +68,7 @@ export default function CashFlow({ flow, categories = [], accounts = [] }) {
 
   const label = (e) => {
     if (e.type === 'carry') return t(e.kind === 'income' ? 'carryIn' : 'carryShort', { month: monthName(e.refMonth) });
-    if (e.type === 'savings') return t('flowSavings');
+    if (e.type === 'savings') return t(e.planned > 0 ? 'flowSavings' : e.net < 0 ? 'flowSavingsOut' : 'flowSavingsIn');
     if (e.type === 'daily') return t('flowDaily');
     if (e.type === 'installments') return t('flowInstallments');
     if (e.type === 'card') return t('flowCard', { name: e.label });
@@ -103,7 +103,8 @@ export default function CashFlow({ flow, categories = [], accounts = [] }) {
                       e.dueDate ? t('dueOn', { date: fmt(e.dueDate) }).toLocaleLowerCase(lang === 'en' ? 'en-US' : 'pt-BR') : null,
                       e.payWith ? t('paidWithLabel', { name: e.payWith }) : null,
                     ].filter(Boolean).join(' · ') : ''}
-                    {e.type === 'savings' ? `${formatCurrency(e.done)} / ${formatCurrency(e.planned)}` : ''}
+                    {e.type === 'savings' && e.planned > 0 ? `${formatCurrency(e.done)} / ${formatCurrency(e.planned)}` : ''}
+                    {e.type === 'savings' && !(e.planned > 0) ? t('savingsBoxesHint') : ''}
                     {e.type === 'carry' ? (
                       <span className="inline-flex flex-wrap items-center gap-x-2">
                         <span>{t(e.confirmed ? 'carryConfirmed' : 'carryCalculated')}</span>

@@ -865,13 +865,17 @@ function buildCashFlow(model, month, carryIn = 0) {
     const payWith = recurring.find((r) => r.id === b.card.pay_with_id);
     events.push({ id: `c-${b.card.id}-${b.month}`, type: 'card', day: b.fundDay, date: b.payDate, dueDate: b.dueDate, payDate: b.payDate, paidAt: b.paidAt, predicted: b.predicted, fundedEarly: b.fundedEarly, label: b.card.name, amount: b.total, status: b.status, kind: 'expense', payWith: payWith?.name || null, color: b.card.color, cardId: b.card.id, billMonth: b.month, manualAmount: b.manualAmount });
   }
+  // Savings boxes (goals): money put in leaves the leftover, money taken out comes back to it.
+  // Past months use what really moved; this month and later also count what is still planned.
   const planned = round2(goals.reduce((a, g) => a + g.monthly_amount, 0));
   const savedThisMonth = round2(entries.filter((e) => e.date.startsWith(month)).reduce((a, e) => a + e.amount, 0));
+  const savingsNet = month < currentMonthKey() ? savedThisMonth : (savedThisMonth >= 0 ? Math.max(planned, savedThisMonth) : savedThisMonth);
   if (planned > 0 || savedThisMonth !== 0) {
     const firstIncomeDay = incomes.length ? Math.min(...incomes.map((i) => i.due_day)) : 1;
-    events.push({ id: 'savings', type: 'savings', day: firstIncomeDay, date: dueDate(month, firstIncomeDay), label: 'savings', amount: Math.max(planned, savedThisMonth), done: savedThisMonth, planned, status: savedThisMonth >= planned && planned > 0 ? 'paid' : 'pending', kind: 'expense' });
+    const hasEntries = entries.some((e) => e.date.startsWith(month));
+    events.push({ id: 'savings', type: 'savings', day: hasEntries ? 31 : firstIncomeDay, date: dueDate(month, hasEntries ? 31 : firstIncomeDay), label: 'savings', amount: Math.abs(savingsNet), net: savingsNet, done: savedThisMonth, planned, status: planned > 0 && savedThisMonth >= planned ? 'paid' : (planned > 0 ? 'pending' : 'paid'), kind: savingsNet >= 0 ? 'expense' : 'income' });
   }
-  const daily = sum(inM.filter((t) => t.kind === 'expense' && !t.recurring_id && !countedElsewhere(t) && !cardIds.has(t.account_id) && !isCarry(t) && !isMove(t)));
+  const daily = sum(inM.filter((t) => t.kind === 'expense' && !countedElsewhere(t) && !cardIds.has(t.account_id) && !isCarry(t) && !isMove(t)));
   // loans and pass-throughs: shown one by one, counted in the leftover, not in income/spending
   for (const t of inM.filter((x) => isMove(x) && !countedElsewhere(x) && !isCarry(x) && !cardIds.has(x.account_id))) {
     events.push({ id: `m-${t.id}`, type: 'movement', day: Number(t.date.slice(8, 10)), date: t.date, label: t.description, amount: t.amount, status: 'paid', kind: t.kind, tx: t });
@@ -899,8 +903,8 @@ function buildCashFlow(model, month, carryIn = 0) {
     e.balance = running;
   }
   const real = events.filter((e) => e.type !== 'movement');
-  const totalIn = round2(real.filter((e) => e.kind === 'income').reduce((a, e) => a + e.amount, 0));
-  const totalSavings = round2(real.filter((e) => e.type === 'savings').reduce((a, e) => a + e.amount, 0));
+  const totalIn = round2(real.filter((e) => e.kind === 'income' && e.type !== 'savings').reduce((a, e) => a + e.amount, 0));
+  const totalSavings = round2(real.filter((e) => e.type === 'savings').reduce((a, e) => a + e.net, 0)); // negative = taken out
   const totalOut = round2(real.filter((e) => e.kind === 'expense' && e.type !== 'savings').reduce((a, e) => a + e.amount, 0));
   const moves = events.filter((e) => e.type === 'movement');
   const movementsIn = round2(moves.filter((e) => e.kind === 'income').reduce((a, e) => a + e.amount, 0));

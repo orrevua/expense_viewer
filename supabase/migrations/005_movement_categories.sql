@@ -7,4 +7,4 @@
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS counts_in_totals BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- Categories named "Empréstimo" or "Repasses" start as movements (change it in Orçamentos > Categorias).
-UPDATE categories SET counts_in_totals = FALSE WHERE lower(name) IN ('empréstimo', 'emprestimo', 'empréstimos', 'repasses');
+UPDATE categories SET counts_in_totals = FALSE WHERE lower(name) IN ('empréstimo', 'emprestimo', 'empréstimos', 'repasses', 'transferências', 'transferencias');

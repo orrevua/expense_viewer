@@ -45,12 +45,15 @@ export function matchMonth(recurring, transactions, month) {
   const payments = new Map();
   const usedIds = new Set();
 
-  // 1. explicit links
+  // 1. explicit links. If several transactions of the month are linked to the same item
+  //    (e.g. salary and advance both linked to "Adiantamento Salário"), only the closest in
+  //    amount is its payment; the others count as ordinary transactions instead of vanishing.
   for (const r of recurring) {
-    const tx = inMonth.find((t) => t.recurring_id === r.id);
-    if (tx) {
-      payments.set(r.id, { tx, auto: false });
-      for (const t of inMonth) if (t.recurring_id === r.id) usedIds.add(t.id);
+    const linked = inMonth.filter((t) => t.recurring_id === r.id)
+      .sort((a, b) => Math.abs(Number(a.amount) - Number(r.amount)) - Math.abs(Number(b.amount) - Number(r.amount)));
+    if (linked.length) {
+      payments.set(r.id, { tx: linked[0], auto: false });
+      usedIds.add(linked[0].id);
     }
   }
   // 2. automatic matches for items still unpaid: best score first, then closest amount
