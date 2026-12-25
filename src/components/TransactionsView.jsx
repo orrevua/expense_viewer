@@ -9,6 +9,7 @@ import { currentMonthKey, todayISO } from '@/utils/month';
 import { useLocale } from './LocaleProvider';
 import TransactionForm from './TransactionForm';
 import TransactionRow from './TransactionRow';
+import SortBar, { sortTransactions } from './SortBar';
 import { card, input, primaryBtn, ghostBtn } from './ui';
 
 function csvCell(v) {
@@ -55,6 +56,7 @@ export default function TransactionsView({ month, categories, accounts = [], tra
     }));
   }, [filtered, accById]);
   const [openCards, setOpenCards] = useState(() => new Set());
+  const [cardSort, setCardSort] = useState({ key: 'date', dir: 'desc' }); // inside the card lists
   const toggleCard = (id) => setOpenCards((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const cardOpen = (id) => openCards.has(id) || accountId === id;
 
@@ -159,9 +161,10 @@ export default function TransactionsView({ month, categories, accounts = [], tra
                   <span className="text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100 whitespace-nowrap">− {formatCurrency(total)}</span>
                   <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
                 </button>
+                {open && list.length > 1 && <SortBar sort={cardSort} onChange={setCardSort} className="border-t border-slate-100 dark:border-white/5 py-2" />}
                 {open && (
                   <ul className="divide-y divide-slate-100 dark:divide-white/5 border-t border-slate-100 dark:border-white/5">
-                    {list.map((tx) => (
+                    {sortTransactions(list, cardSort).map((tx) => (
                       <TransactionRow key={tx.id} tx={tx} category={catById[tx.category_id]} account={accById[tx.account_id]} threshold={threshold} onEdit={setEditing} onDelete={onDelete} compact />
                     ))}
                   </ul>

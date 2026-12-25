@@ -7,6 +7,7 @@ import { formatCurrency } from '@/utils/currency';
 import { categoryColor, COLOR_KEYS } from '@/lib/palette';
 import { useLocale } from './LocaleProvider';
 import Modal from './Modal';
+import SortBar, { sortTransactions } from './SortBar';
 import CategoryDot from './CategoryDot';
 import StatusPill from './StatusPill';
 import { monthLabel, TRACKING_START_DATE } from '@/utils/month';
@@ -112,13 +113,15 @@ function Actions({ account, onEdit }) {
 function CardBill({ bill, categories, incomes, onEdit }) {
   const { t, lang, dark } = useLocale();
   const [showAll, setShowAll] = useState(false);
+  const [sort, setSort] = useState({ key: 'amount', dir: 'desc' });
   const [busy, setBusy] = useState(false);
   const { card: c, total, items, dueDate, closeDate, startDate, status, manualAmount, other, purchasesTotal, month } = bill;
   const catById = Object.fromEntries(categories.map((x) => [x.id, x]));
   const payWith = incomes.find((i) => i.id === c.pay_with_id);
   const pct = c.credit_limit ? Math.round((total / c.credit_limit) * 100) : null;
   const fmtDay = (d) => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short' }).format(new Date(`${d}T12:00:00`));
-  const shown = showAll ? items : items.slice(0, 5);
+  const sorted = sortTransactions(items, sort);
+  const shown = showAll ? sorted : sorted.slice(0, 5);
 
   const run = async (fn) => {
     setBusy(true);
@@ -192,7 +195,10 @@ function CardBill({ bill, categories, incomes, onEdit }) {
         )}
       </div>
 
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-4 mb-1">{t('mainSpendings')}</h4>
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-4 mb-1">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t(sort.key === 'amount' && sort.dir === 'desc' ? 'mainSpendings' : 'cardSpendings')}</h4>
+        {items.length > 1 && <SortBar sort={sort} onChange={(s) => { setSort(s); if (s.key !== 'amount' || s.dir !== 'desc') setShowAll(true); }} />}
+      </div>
       {items.length === 0 && other === 0 ? (
         <p className="text-sm text-slate-400 dark:text-slate-500 py-2">{t('noCardSpending')}</p>
       ) : (
