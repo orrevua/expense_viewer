@@ -1093,8 +1093,17 @@ export async function getRecurringData(monthParam) {
 export async function getAccountsData(monthParam) {
   return guarded(async () => {
     const user = await requireUser();
-    const month = normalizeMonth(monthParam);
-    const model = await loadMonthModel(user.id, month);
+    let month = normalizeMonth(monthParam);
+    let model = await loadMonthModel(user.id, month);
+    // Opened without a month: if every card bill due this month is already paid, show the next
+    // month, where the bills still to pay are. The month picker still goes back.
+    if (!isMonthKey(monthParam)) {
+      const bills = (model.billsByMonth[month] || []).filter((b) => b.total > 0 || b.status === 'paid');
+      if (bills.length && bills.every((b) => b.status === 'paid')) {
+        month = shiftMonth(month, 1);
+        model = await loadMonthModel(user.id, month);
+      }
+    }
     const incomes = model.recurring.filter((r) => r.kind === 'income');
     return {
       month,
