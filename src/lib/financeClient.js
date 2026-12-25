@@ -20,6 +20,7 @@ export const updateCategory = wrap(actions.updateCategory);
 export const deleteCategory = wrap(actions.deleteCategory);
 export const addTransaction = wrap(actions.addTransaction);
 export const updateTransaction = wrap(actions.updateTransaction);
+export const addPurchase = wrap(actions.addPurchase);
 export const deleteTransaction = wrap(actions.deleteTransaction);
 export const setBudget = wrap(actions.setBudget);
 export const createAccount = wrap(actions.createAccount);

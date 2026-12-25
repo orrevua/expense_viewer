@@ -7,6 +7,7 @@ import { LayoutDashboard, ArrowLeftRight, CreditCard, LogOut, Moon, Sun, Loader2
 import { logout } from '@/actions/auth';
 import { useLocale } from './LocaleProvider';
 import InstallButton from './InstallButton';
+import VoiceEntry from './VoiceEntry';
 
 // Only the four most used tabs are always visible; the rest is under "Mais".
 const MAIN = [
@@ -191,6 +192,8 @@ export default function AppShell({ userName, awaitingCount = 0, children }) {
       )}
 
       <main className="max-w-7xl mx-auto p-4 md:p-8">{children}</main>
+
+      <VoiceEntry />
     </div>
   );
 }

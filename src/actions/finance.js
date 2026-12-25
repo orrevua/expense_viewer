@@ -6,6 +6,7 @@ import { getSessionUser } from '@/actions/auth';
 import { COLOR_KEYS } from '@/lib/palette';
 import { billFunding } from '@/lib/billing';
 import { matchMonth, findPaymentFor, findRecurringFor } from '@/lib/matching';
+import { splitInstallments, addMonthsISO } from '@/lib/voiceEntry';
 import { monthRange, normalizeMonth, shiftMonth, toViewerMonth, isMonthKey, currentMonthKey, billDueMonth, billWindow, dueDate, todayISO, TRACKING_START, TRACKING_START_DATE } from '@/utils/month';
 
 const KINDS = ['expense', 'income'];
@@ -199,6 +200,55 @@ async function addTransactionImpl(input) {
   const { error } = await supabase.from('transactions').insert([row]);
   check(error);
   revalidate();
+}
+
+// A purchase said by voice (or typed): one transaction, or one per installment for a card purchase
+// in N times. Installment k is dated k months after the purchase, so each one falls in the bill of
+// its month, like the installments that come in the card statements ("Bermuda (2/3)").
+async function addPurchaseImpl(input) {
+  const n = Math.round(Number(input.installments) || 1);
+  if (n < 1 || n > 48) throw new Error('Invalid number of installments.');
+  if (n === 1) return addTransactionImpl(input);
+  const user = await requireUser();
+  const base = cleanTransaction(input);
+  const category_id = await assertCategory(user.id, input.category_id);
+  const account_id = await assertAccount(user.id, input.account_id);
+  // the value of each installment as the bank charges it (with interest), when said; otherwise an even split
+  const each = money(input.installment_value);
+  const parts = each && each > 0 ? Array.from({ length: n }, () => each) : splitInstallments(base.amount, n);
+  const total = Math.round(parts.reduce((x, y) => x + y, 0) * 100) / 100;
+  const rows = parts.map((amount, i) => ({
+    ...base,
+    user_id: user.id,
+    category_id,
+    account_id,
+    amount,
+    date: addMonthsISO(base.date, i),
+    description: `${base.description} (${i + 1}/${n})`.slice(0, 200),
+    notes: [`Parcelado em ${n}x de R$ ${parts[n - 1].toFixed(2).replace('.', ',')} · total R$ ${total.toFixed(2).replace('.', ',')}`
+      + (each && Math.abs(total - base.amount) >= 0.01 ? ` (compra de R$ ${base.amount.toFixed(2).replace('.', ',')})` : ''), base.notes].filter(Boolean).join(' · '),
+  }));
+  const { error } = await supabase.from('transactions').insert(rows);
+  check(error);
+  revalidate();
+}
+
+// What the voice entry screen needs to understand a sentence: accounts, categories and the
+// descriptions of past transactions (to guess the category of "bermuda" from earlier purchases).
+export async function getVoiceContext() {
+  const user = await requireUser();
+  const since = shiftMonth(currentMonthKey(), -6);
+  const { start } = monthRange(since < TRACKING_START ? TRACKING_START : since);
+  const [categories, accounts, recent] = await Promise.all([
+    loadCategories(user.id),
+    loadAccounts(user.id),
+    loadTransactions(user.id, start, '9999-12-31'),
+  ]);
+  return {
+    categories,
+    accounts,
+    history: recent.slice(0, 1500).map((t) => ({ description: t.description, category_id: t.category_id, kind: t.kind })),
+  };
 }
 
 async function updateTransactionImpl(id, input) {
@@ -1138,6 +1188,7 @@ export async function updateCategory(...args) { return run(() => updateCategoryI
 export async function deleteCategory(...args) { return run(() => deleteCategoryImpl(...args)); }
 export async function addTransaction(...args) { return run(() => addTransactionImpl(...args)); }
 export async function updateTransaction(...args) { return run(() => updateTransactionImpl(...args)); }
+export async function addPurchase(...args) { return run(() => addPurchaseImpl(...args)); }
 export async function deleteTransaction(...args) { return run(() => deleteTransactionImpl(...args)); }
 export async function setBudget(...args) { return run(() => setBudgetImpl(...args)); }
 export async function createAccount(...args) { return run(() => createAccountImpl(...args)); }
