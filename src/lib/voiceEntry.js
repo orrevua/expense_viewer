@@ -40,6 +40,16 @@ function parseAmount(text) {
   if (m) return { value: Number(m[1].replace(/\./g, '')) + (m[2] ? Number(m[2].padEnd(2, '0')) / 100 : 0), match: m[0] };
   m = t.match(/\b(\d+)[.,](\d{1,2})\b/); // a bare decimal, e.g. "139,90"
   if (m) return { value: Number(m[1]) + Number(m[2].padEnd(2, '0')) / 100, match: m[0] };
+  // a bare whole number ("camisa 240"): the amount, unless it is a count of installments or a day
+  // (those parts are removed from the text before this is called)
+  const re = /(^|[^\w.,])(\d{1,3}(?:\.\d{3})+|\d{1,6})(?![\w.,]*\d)(?!\s*(?:x\b|vezes|parcelas?))/g;
+  let hit;
+  while ((hit = re.exec(t))) {
+    const before = t.slice(0, hit.index + hit[1].length);
+    if (/\b(dia|em|de)\s*$/.test(before)) continue; // "dia 20", "em 3", "de 2026"
+    const value = Number(hit[2].replace(/\./g, ''));
+    if (value > 0) return { value, match: hit[2] };
+  }
   return null;
 }
 
@@ -165,10 +175,13 @@ export function parseSpokenEntry(text, { accounts = [], history = [], today } = 
   const t = strip(raw);
   const kind = /^\s*(recebi|ganhei|entrada|entrou)\b/.test(t) ? 'income' : 'expense';
   const installments = parseInstallments(raw);
-  // the installment value ("3 vezes de 26,01") is not the purchase amount
-  const amount = parseAmount(installments?.each ? strip(raw).replace(installments.match, ' ') : raw);
-  const account = parseAccount(raw, accounts, kind);
   const date = parseDate(raw, today || new Date().toISOString().slice(0, 10));
+  // the installments ("3 vezes de 26,01") and the day ("dia 20") are not the purchase amount
+  let forAmount = strip(raw);
+  if (installments) forAmount = forAmount.replace(installments.match, ' ');
+  if (date.match) forAmount = forAmount.replace(date.match, ' ');
+  const amount = parseAmount(forAmount);
+  const account = parseAccount(raw, accounts, kind);
   const cleaned = cleanDescription(raw, [amount?.match, installments?.match, account?.match, date.match,
     /\bcartao\s+(de\s+)?credito\b/, /\bno\s+cartao\b/, /\b(no|na|pelo|pela)\s+(pix|debito|conta)\b/]);
   const description = originalWords(raw, cleaned);
